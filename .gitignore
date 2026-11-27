@@ -1,0 +1,7 @@
+dataset_bienso/
+*.zip
+*.pt
+*.onnx
+__pycache__/
+*.pyc
+.DS_Store
