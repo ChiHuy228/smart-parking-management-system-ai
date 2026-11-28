@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Demo Nhận Diện Biển Số</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { max-width: 960px; margin: 24px auto; padding: 0 16px; background: #f5f7fa; color: #1f2937; }
+    h2 { margin: 0 0 14px; }
+    .dropzone {
+      border: 2px dashed #94a3b8; border-radius: 10px; padding: 28px; text-align: center;
+      background: #fff; cursor: pointer; transition: 0.15s;
+    }
+    .dropzone.drag { border-color: #2563eb; background: #eff6ff; }
+    .grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; margin-top: 16px; }
+    @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: #fff; border-radius: 10px; padding: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    canvas { max-width: 100%; height: auto; border-radius: 6px; display: block; margin: 0 auto; background: #111; }
+    .plate-box {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 12px 14px; border-radius: 8px; background: #f8fafc; border: 1px solid #e2e8f0; margin-bottom: 12px;
+    }
+    .plate-text { font-size: 28px; font-weight: 800; letter-spacing: 1px; color: #0f172a; }
+    .badge { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+    .ok { background: #dcfce7; color: #166534; }
+    .warn { background: #fef3c7; color: #92400e; }
+    .err { background: #fee2e2; color: #991b1b; }
+    .meta { font-size: 14px; line-height: 1.6; margin-bottom: 12px; }
+    .crop-wrap { margin-bottom: 12px; }
+    .crop-wrap img { max-height: 90px; border: 1px solid #cbd5e1; border-radius: 6px; display: block; margin-top: 4px; }
+    pre {
+      margin: 0; padding: 12px; background: #0f172a; color: #e2e8f0; border-radius: 8px;
+      font-size: 12px; overflow: auto; max-height: 360px;
+    }
+    .muted { color: #64748b; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <h2>Demo AI Service — Nhận diện biển số</h2>
+
+  <div id="dropzone" class="dropzone">
+    <strong>Kéo thả ảnh xe vào đây</strong> hoặc bấm để chọn ảnh
+    <div id="statusText" class="muted" style="margin-top:6px;">Hỗ trợ JPG, PNG, WEBP</div>
+    <input id="fileInput" type="file" accept="image/*" hidden />
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="muted" style="margin-bottom:8px;">Ảnh đầu vào &amp; khung nhận diện (xanh: xe, đỏ: biển)</div>
+      <canvas id="canvas"></canvas>
+    </div>
+
+    <div class="card">
+      <div class="plate-box">
+        <div>
+          <div class="muted">Biển số</div>
+          <div id="plateDisplay" class="plate-text">---</div>
+        </div>
+        <span id="reviewBadge" class="badge ok" style="display:none;"></span>
+      </div>
+
+      <div id="meta" class="meta muted">Chưa có kết quả.</div>
+
+      <div id="cropWrap" class="crop-wrap" style="display:none;">
+        <div class="muted">Ảnh cắt biển số:</div>
+        <img id="cropImg" alt="crop" />
+      </div>
+
+      <div class="muted" style="margin-bottom:6px;">JSON trả về từ <code>POST /recognize</code>:</div>
+      <pre id="jsonOut">{}</pre>
+    </div>
+  </div>
+
+  <script>
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("fileInput");
+    const statusText = document.getElementById("statusText");
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+    const plateDisplay = document.getElementById("plateDisplay");
+    const reviewBadge = document.getElementById("reviewBadge");
+    const meta = document.getElementById("meta");
+    const cropWrap = document.getElementById("cropWrap");
+    const cropImg = document.getElementById("cropImg");
+    const jsonOut = document.getElementById("jsonOut");
+
+    dropzone.onclick = () => fileInput.click();
+    dropzone.ondragover = (e) => { e.preventDefault(); dropzone.classList.add("drag"); };
+    dropzone.ondragleave = () => dropzone.classList.remove("drag");
+    dropzone.ondrop = (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("drag");
+      if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+    };
+    fileInput.onchange = () => { if (fileInput.files[0]) handleFile(fileInput.files[0]); };
+
+    function drawBoxes(img, data) {
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      ctx.drawImage(img, 0, 0);
+      const lw = Math.max(2, Math.round(img.naturalWidth / 250));
+      ctx.lineWidth = lw;
+      ctx.font = `bold ${Math.max(14, lw * 6)}px system-ui`;
+
+      if (data?.vehicle_bbox) {
+        const [x1, y1, x2, y2] = data.vehicle_bbox;
+        ctx.strokeStyle = "#22c55e";
+        ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+      }
+      if (data?.plate_bbox) {
+        const [x1, y1, x2, y2] = data.plate_bbox;
+        ctx.strokeStyle = "#ef4444";
+        ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+      }
+    }
+
+    async function handleFile(file) {
+      statusText.textContent = `Đang xử lý: ${file.name}...`;
+      plateDisplay.textContent = "...";
+      reviewBadge.style.display = "none";
+      cropWrap.style.display = "none";
+
+      // Hiển thị trước ảnh gốc
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      await new Promise((resolve) => { img.onload = resolve; img.src = url; });
+      drawBoxes(img, null);
+
+      const reqId = `demo_${file.name.replace(/\.[^.]+$/, "")}_${Date.now().toString().slice(-4)}`;
+      const fd = new FormData();
+      fd.append("request_id", reqId);
+      fd.append("image", file);
+
+      try {
+        const res = await fetch("/recognize", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+
+        drawBoxes(img, data);
+        plateDisplay.textContent = data.plate_display || "Không đọc được";
+
+        reviewBadge.style.display = "inline-block";
+        if (data.status !== "ok") {
+          reviewBadge.className = "badge err";
+          reviewBadge.textContent = data.status;
+        } else if (data.needs_review) {
+          reviewBadge.className = "badge warn";
+          reviewBadge.textContent = "Cần duyệt";
+        } else {
+          reviewBadge.className = "badge ok";
+          reviewBadge.textContent = "Hợp lệ";
+        }
+
+        const totalMs = data.timings_ms?.total ?? "-";
+        meta.innerHTML =
+          `Loại xe: <b>${data.vehicle_type || "Không xác định"}</b> (${data.vehicle_type_source || "-"})<br>` +
+          `Độ tin cậy OCR: <b>${data.plate_conf ?? "-"}</b> | Thời gian: <b>${totalMs} ms</b>` +
+          (data.review_reasons?.length ? `<br>Lý do duyệt: <b>${data.review_reasons.join(", ")}</b>` : "");
+
+        if (data.plate_crop_b64) {
+          cropImg.src = `data:image/jpeg;base64,${data.plate_crop_b64}`;
+          cropWrap.style.display = "block";
+        }
+
+        // Rút gọn chuỗi base64 trong khung JSON cho dễ đọc
+        const cleanJson = {
+          ...data,
+          plate_crop_b64: data.plate_crop_b64 ? `<base64: ${data.plate_crop_b64.length} chars>` : null
+        };
+        jsonOut.textContent = JSON.stringify(cleanJson, null, 2);
+        statusText.textContent = `Xong: ${file.name} (${totalMs} ms)`;
+      } catch (err) {
+        statusText.textContent = "Lỗi: " + err.message;
+        jsonOut.textContent = JSON.stringify({ error: err.message }, null, 2);
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+  </script>
+</body>
+</html>

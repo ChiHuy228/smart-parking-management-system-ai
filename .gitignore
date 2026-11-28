@@ -5,3 +5,4 @@ dataset_bienso/
 __pycache__/
 *.pyc
 .DS_Store
+ai-service/debug_crops/

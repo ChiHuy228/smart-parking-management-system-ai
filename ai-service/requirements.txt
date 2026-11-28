@@ -1,0 +1,10 @@
+ultralytics>=8.4.220,<9.0.0     # import ultralytics.YOLO (nhánh 8.x hỗ trợ YOLO26)
+onnxruntime>=1.20.0,<2.0.0      # lõi chạy .onnx trên CPU (dùng GPU NVIDIA thì đổi sang onnxruntime-gpu, không cài cả hai)
+paddlepaddle>=3.0.0,<4.0.0      # lõi tính toán cho PaddleOCR
+paddleocr>=3.7.0,<4.0.0         # import paddleocr.TextRecognition (PP-OCRv6_small_rec)
+opencv-python>=4.10.0           # import cv2 (không cài kèm opencv-python-headless để tránh xung đột)
+numpy>=2.0.0,<3.0.0             # import numpy
+fastapi>=0.115.0,<1.0.0         # import fastapi
+uvicorn[standard]>=0.30.0,<1.0.0 # chạy server: uvicorn service:app
+python-multipart>=0.0.9         # bắt buộc cho Form(...) & UploadFile của POST /recognize
+pydantic>=2.0.0,<3.0.0          # import pydantic (BaseModel, Field)

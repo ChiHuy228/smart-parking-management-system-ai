@@ -1,8 +1,9 @@
 # Hệ thống Quản lý Bãi đỗ Xe Thông minh (Smart Parking Management System)
 
 Hệ thống nhận diện biển số xe cho trạm BOT / bãi đỗ xe sử dụng YOLO (hướng tới YOLOv26), PaddleOCR, điều khiển barrier thời gian thực qua WebSockets, thanh toán tự động VietQR (PayOS Webhook) và thông báo SMS, kết hợp cùng Spring Boot, ReactJS và JavaFX.
+3
 
-- **Môi trường kiểm thử & huấn luyện GPU (Kaggle Notebook):** `https://www.kaggle.com/code/tchhuy/huanluyen-bienso`
+- **Em gửi thầy link Drive( chứa model ):https://drive.google.com/drive/folders/1jX9Ec4dji4chS_nZAIey-xVszx1N4s_F?usp=sharing
 
 ---
 
@@ -57,3 +58,23 @@ mv ../dataset_bienso/valid/labels_new ../dataset_bienso/valid/labels
 mv ../dataset_bienso/test/labels_new ../dataset_bienso/test/labels
 #In ra thông số
 python3 stats_dataset.py --root ../dataset_bienso --plot stats_chart.png
+
+
+## THẦY LẤY CÁI FILE TRONG MODEL EM ĐỂ TRONG DRIVE THẦY ĐỂ VÀO TRONG ai-service/weights 
+
+
+## THỬ NGHIỆM chạy test model
+# 1. Tạo môi trường
+conda create -n huanluyenbienso python=3.11 -y
+conda activate huanluyenbienso
+
+# 2. Cài thư viện
+cd ai-service
+pip install -r requirements.txt
+
+
+# Có thể kiểm tra chạy thử em có làm 1 file demo cho thầy ở trong folder AI-service và thấy chạy lệnh ở dưới nha thầy 
+uvicorn service:app --host 0.0.0.0 --port 8000
+
+
+THẦY CÓ THỂ TẢI LÊN 1 ẢNH BIỂN SỐ 
